@@ -1,0 +1,80 @@
+<!DOCTYPE html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Розклад занять: вхід</title></head><body>
+<div id="bar"></div><div id="v"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const SUPABASE_URL='https://iilqwulmhnoapnxgneqf.supabase.co';
+const SUPABASE_KEY='sb_publishable_VswdcBB03TcrhdYR5mFwsA_r1XfZ4eu';
+function viewer(D){
+const root=document.getElementById('v'),E=s=>String(s??'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const T=['08:30','09:25','10:20','11:15','12:30','13:25','14:20'],END=['09:15','10:10','11:05','12:00','13:15','14:10','15:05'];
+const DN=['Пн','Вт','Ср','Чт','Пт'],COL=['#e09a5f','#d65f9a','#5b9be0','#5fd6b0','#9560e0','#d6d65f','#5fd67a'];
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const today=iso(new Date()),get=k=>{try{return localStorage.getItem(k)}catch(e){return null}},set=(k,x)=>{try{localStorage.setItem(k,x)}catch(e){}};
+let tab='g',sel=null,week=0,day=Math.min((new Date().getDay()+6)%7,4),course='',q='';
+const days=()=>{const d=new Date();d.setHours(12);d.setDate(d.getDate()-(d.getDay()+6)%7+week*7);return[0,1,2,3,4].map(i=>{const x=new Date(d);x.setDate(d.getDate()+i);return iso(x)})};
+const sub=id=>D.subs.find(s=>s.id==id),inf=g=>(D.info||{})[g]||{};
+const color=s=>COL[[...s].reduce((a,c)=>a+c.charCodeAt(0),0)%COL.length];
+const all=d=>Object.entries(D.les).filter(([k])=>k.startsWith(d+'|')).map(([k,l])=>{const[,n,g]=k.split('|');return{n:+n,g,l,s:sub(l.s)}}).filter(x=>x.s).sort((a,b)=>a.n-b.n);
+const mine=d=>all(d).filter(x=>tab=='g'?x.g==sel:x.s.t==sel);
+function card(x,d){const now=new Date().toTimeString().slice(0,5),is=d==today&&now>=T[x.n-1]&&now<=END[x.n-1],past=d<today||d==today&&now>END[x.n-1];
+return`<div class="les ${x.l.r?'sub':''} ${is?'now':''} ${past?'past':''}" style="--c:${color(x.s.name)}"><div class="n"><b>${x.n}</b>урок</div><div><small>${T[x.n-1]}–${END[x.n-1]} ${is?'<em>Зараз</em>':''}${x.l.r?' <em>Заміна</em>':''}</small><h3>${E(x.s.name)}</h3>${x.l.r?`<small>замість «${E(x.l.r)}»</small>`:''}<small>${tab=='t'||tab=='s'?'<i>гр. '+E(x.g)+'</i> ':''}${E(D.teachers[x.s.t])} ${x.l.a?'<i>каб. '+E(x.l.a)+'</i>':''}</small></div></div>`}
+function draw(){let h=`<header><h1>Розклад занять</h1><nav>${[['g','Групи'],['t','Викладачі'],['s','Заміни']].map(([k,l])=>`<button data-tab="${k}" class="${tab==k?'on':''}">${l}</button>`).join('')}</nav></header><main>`;
+const ds=days(),range=`<div class="wk"><button data-w="-1" aria-label="Попередній тиждень">‹</button><b>${ds[0].slice(8)}.${ds[0].slice(5,7)} – ${ds[4].slice(8)}.${ds[4].slice(5,7)}.${ds[4].slice(0,4)}</b><button data-w="1" aria-label="Наступний тиждень">›</button></div>`;
+if(tab=='s'){const list=ds.map(d=>{const a=all(d).filter(x=>x.l.r);return a.length?`<h2>${d.slice(8)}.${d.slice(5,7)}</h2>`+a.map(x=>card(x,d)).join(''):''}).join('');h+=range+(list||'<p>Цього тижня замін немає.</p>')}
+else if(sel===null){if(tab=='g'){const cs=[...new Set(D.groups.map(g=>inf(g).c).filter(Boolean))].sort();
+h+=`<h2>Розклад груп</h2><div class="row">${cs.map(c=>`<button data-c="${E(c)}" class="${course==c?'on':''}">${E(c)} курс</button>`).join('')}</div><input id="q" placeholder="Номер групи або професія" value="${E(q)}">`;
+const fav=get('fav-g');h+='<div class="tiles">'+D.groups.filter(g=>(!course||inf(g).c==course)&&(g+' '+(inf(g).p||'')).toLowerCase().includes(q.toLowerCase())).sort((a,b)=>(b==fav)-(a==fav)).map(g=>`<button class="tile" data-s="${E(g)}" style="--c:${color(g+(inf(g).p||''))}"><b>${E(g)}${g==fav?' ★':''}</b>${E(inf(g).p||'')}</button>`).join('')+'</div>'}
+else h+='<h2>Викладачі</h2>'+D.teachers.map((x,i)=>`<button class="wide" data-s="${i}">${get('fav-t')==x?'★ ':''}${E(x)}</button>`).join('')}
+else{const name=tab=='g'?'Група '+sel:D.teachers[sel],key=tab=='g'?sel:D.teachers[sel],total=ds.reduce((a,d)=>a+mine(d).length,0),vn=tab=='g'?ds.map((d,i)=>D.vn[d+'|'+sel]?DN[i]:'').filter(Boolean):[];
+h+=`<section class="head"><h2>${E(name)}</h2><p>${tab=='g'?E(inf(sel).p||''):total+' уроків за тиждень'}</p>${vn.length?'<p>● Виробниче навчання: '+vn.join(', ')+'</p>':''}<div class="row"><button data-fav="${E(key)}">${get('fav-'+tab)==key?'★ Обрано':'☆ Зробити моїм'}</button><button data-back>☰ ${tab=='g'?'Усі групи':'Усі викладачі'}</button></div></section>${range}<div class="days">`;
+h+=ds.map((d,i)=>`<button data-d="${i}" class="${i==day?'on':''}">${DN[i]}<b>${+d.slice(8)}</b><small>${tab=='g'&&D.vn[d+'|'+sel]?'ВН':mine(d).length}</small></button>`).join('')+'</div>';
+const d=ds[day],a=mine(d);h+=a.length?a.map(x=>card(x,d)).join(''):`<p>${(D.hol||{})[d]?'Неробочий день.':tab=='g'&&D.vn[d+'|'+sel]?'Виробниче навчання.':'Уроків немає.'}</p>`}
+root.innerHTML=h+'</main>'}
+root.onclick=e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset;
+if(a.tab){tab=a.tab;sel=null}else if(a.w)week+=+a.w;else if(a.c)course=course==a.c?'':a.c;else if(a.s!==undefined)sel=tab=='t'?+a.s:a.s;else if(a.d)day=+a.d;else if('back'in a)sel=null;else if(a.fav)set('fav-'+tab,a.fav);draw()};
+root.oninput=e=>{if(e.target.id=='q'){q=e.target.value;const p=e.target.selectionStart;draw();const i=root.querySelector('#q');i.focus();i.setSelectionRange(p,p)}};
+draw();setInterval(()=>{if(document.activeElement?.id!='q')draw()},60000)}
+
+const VCSS=`:root{color-scheme:dark}body{margin:0;background:#0b0c1a;color:#eef;font:15px/1.35 system-ui,sans-serif}#v{max-width:460px;margin:auto}header{background:#10112a;padding:12px}h1{font-size:17px;margin:0 0 10px}main{padding:12px}h3{margin:2px 0;font-size:16px}
+button,input{font:inherit;color:inherit;background:#1b1d36;border:1px solid #2c2f50;border-radius:14px;padding:9px 14px}button.on{background:#fbc02d;color:#111;border-color:#fbc02d}nav,.row{display:flex;gap:8px;flex-wrap:wrap}nav button{flex:1}input{width:100%;box-sizing:border-box;margin:10px 0}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tile{text-align:left;border-top:4px solid var(--c);background:color-mix(in srgb,var(--c) 22%,#0b0c1a);min-height:100px}.tile b{display:block;font-size:26px}.wide{display:block;width:100%;text-align:left;margin:6px 0}
+.head{background:#15162e;border-radius:18px;padding:2px 14px 14px}.wk{display:flex;justify-content:space-between;align-items:center;margin:12px 0}.days{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:12px}.days button{padding:8px 0}.days b{display:block;font-size:20px}
+.les{display:flex;gap:14px;padding:12px;margin:8px 0;border-radius:14px;border-left:5px solid var(--c);background:color-mix(in srgb,var(--c) 18%,#0b0c1a)}.n{text-align:center;font-size:12px}.n b{display:block;font-size:22px}.les small{display:block;opacity:.8}.sub{background:#f5d94a;color:#111}.now{outline:2px solid #fbc02d}.past{opacity:.55}em{font-style:normal;font-weight:700;text-transform:uppercase}i{font-style:normal;background:#1b1d36;color:#eef;border-radius:8px;padding:1px 7px}`;
+
+document.head.insertAdjacentHTML('beforeend','<style>'+VCSS+'#bar{max-width:460px;margin:auto;padding:12px;box-sizing:border-box}select{font:inherit;padding:9px}</style>');
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const ROLE={methodist:'Методист',deputy:'Заступник директора',director:'Директор',teacher:'Викладач'};
+let db,me,data,msg='';
+const login=m=>$('#bar').innerHTML=`<h2>Вхід</h2><input id="em" type="email" placeholder="Пошта"><input id="pw" type="password" placeholder="Пароль"><button data-a="in">Увійти</button><p>${m||''}</p>`;
+async function load(){const{data:row,error}=await db.from('schedule').select('data').eq('id',1).maybeSingle();
+if(error){msg='Не вдалося оновити розклад.';return}
+if(!row)return;if(data)Object.assign(data,row.data);else{data=row.data;viewer(data)}}
+async function panel(){const q=await db.from('requests').select('id,day,reason,status,teacher,profiles(name)').order('day',{ascending:false}).limit(30);
+const st={new:'чекає',yes:'підтверджено',no:'відхилено'};
+let h=`<p>${esc(me.name)}, ${ROLE[me.role]} <button data-a="out">Вийти</button> <button data-a="re">Оновити</button></p><p>${msg}</p>`;
+if(me.role=='methodist')h+='<p>Завантажити розклад (файл копії з програми на ПК):<br><input type="file" id="f" accept=".json"></p>';
+if(me.role=='teacher')h+='<p><input type="date" id="d"><select id="why"><option>Лікарняний</option><option>Відрядження</option><option>Курси</option></select><button data-a="req">Подати заявку</button></p>';
+if(me.role!='director')h+=(q.data||[]).map(r=>`<p>${r.day} ${esc(r.profiles?.name||'')}: ${esc(r.reason)} (${st[r.status]}) ${me.role=='deputy'&&r.status=='new'?`<button data-a="yes" data-i="${r.id}">Так</button><button data-a="no" data-i="${r.id}">Ні</button>`:''}</p>`).join('');
+if(!data)h+='<p>Розклад ще не завантажено.</p>';
+$('#bar').innerHTML=h}
+async function start(){const{data:{user}}=await db.auth.getUser();if(!user)return login();
+const p=await db.from('profiles').select('name,role').eq('id',user.id).maybeSingle();
+if(!p.data){await db.auth.signOut();return login('Для цього користувача не створено профіль.')}
+me=p.data;await load();await panel()}
+$('#bar').addEventListener('click',async e=>{const a=e.target.dataset.a;if(!a)return;msg='';
+if(a=='in'){const{error}=await db.auth.signInWithPassword({email:$('#em').value.trim(),password:$('#pw').value});return error?login('Неправильна пошта або пароль, чи немає зв’язку.'):start()}
+if(a=='out'){await db.auth.signOut();return location.reload()}
+let res;if(a=='req'){if(!$('#d').value)return;res=await db.from('requests').insert({day:$('#d').value,reason:$('#why').value})}
+if(a=='yes'||a=='no')res=await db.from('requests').update({status:a}).eq('id',+e.target.dataset.i);
+if(res?.error)msg='Не вдалося зберегти.';await load();panel()});
+$('#bar').addEventListener('change',async e=>{if(e.target.id!='f'||!e.target.files[0])return;
+try{const D=JSON.parse(await e.target.files[0].text());
+const clean={groups:D.groups,teachers:D.teachers,info:D.info||{},subs:D.subs.map(({id,name,t})=>({id,name,t})),les:D.les,vn:D.vn,hol:D.hol||{}};
+if(!clean.groups||!clean.les)throw 0;
+const{error}=await db.from('schedule').upsert({id:1,data:clean,updated_at:new Date().toISOString()});
+msg=error?'Не вдалося завантажити.':'Розклад завантажено.'}catch(x){msg='Це не файл копії розкладу.'}
+await load();panel()});
+if(!window.supabase)login('Немає інтернету: бібліотека не завантажилась.');
+else if(!SUPABASE_URL.startsWith('https://'))$('#bar').innerHTML='<p>Спочатку вкажіть адресу та ключ Supabase у цьому файлі.</p>';
+else{db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);start();setInterval(()=>{if(me)load()},30000)}
+</script></body></html>
